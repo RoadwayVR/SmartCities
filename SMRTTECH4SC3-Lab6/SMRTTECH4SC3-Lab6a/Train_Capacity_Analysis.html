@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>SUMO Capacity Analysis — Scenario Comparison</title>
+<style>
+:root{--ink:#192b3a;--muted:#5b6e80;--line:#dce5ee;--blue:#0072BD;--bg:#f5f8fc;--green:#20765c;--red:#a82731}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.48 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+header{padding:29px 24px 26px;border-bottom:1px solid var(--line);background:white}
+.wrap{width:min(1210px,100%);margin:0 auto}
+.eyebrow{color:#0069a9;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:800}
+h1{font-size:clamp(26px,3.3vw,39px);letter-spacing:-.04em;line-height:1.12;margin:6px 0 9px}
+.lead{margin:0;max-width:810px;color:var(--muted);font-size:15px}
+main{padding:26px 24px 60px}
+h2{font-size:19px;letter-spacing:-.02em;margin:0 0 6px} h3{font-size:15px;margin:0}
+p{margin:0 0 12px}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:23px;box-shadow:0 2px 15px rgba(23,47,69,.035)}
+.panel + .panel,.panel + section,section + section{margin-top:21px}
+.subtle{color:var(--muted);font-size:13px}
+.dz{border:2px dashed #b6c9da;border-radius:12px;background:#f9fcff;min-height:117px;display:flex;align-items:center;justify-content:center;gap:15px;padding:20px;text-align:center;cursor:pointer;outline-offset:4px;transition:background .15s,border-color .15s}
+.dz:hover,.dz:focus-visible,.dz.drag,.slot.drag{background:#e8f4ff;border-color:var(--blue)}
+.drop-icon{color:var(--blue);font-size:32px;line-height:1}
+.dz strong{display:block;font-size:16px}
+.dz span{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.scenarios{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+.slot{min-height:139px;padding:14px 14px 12px;border:1.5px solid #cbd8e4;border-radius:10px;background:#fff;cursor:pointer;display:flex;flex-direction:column;gap:9px;outline-offset:3px;min-width:0}
+.slot:hover,.slot:focus-visible{border-color:var(--blue);background:#f7fbff}
+.slot.selected{border-color:#88b6d7;background:#f3faff}
+.slothead{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.dot{height:12px;width:12px;display:inline-block;border-radius:4px;margin-right:7px;vertical-align:middle}
+.slothead strong{font-size:13px}
+.state{font-size:11px;color:#6d7b86;border:1px solid #d7e0e8;padding:2px 7px;border-radius:30px;white-space:nowrap}
+.selected .state{border-color:#c1e0d2;background:#e7f7ed;color:#286b4d}
+.filename{font-size:12px;line-height:1.4;overflow-wrap:anywhere;color:var(--muted);flex:1;min-height:32px}
+.selected .filename{color:#174e78;font-weight:650}
+.edit-note{font-size:11px;color:#6e8191}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:19px}
+button,.dl{border:1px solid #b5cad9;color:#135e91;border-radius:8px;padding:10px 15px;background:white;cursor:pointer;font:inherit;font-size:13px;font-weight:730;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;gap:7px}
+button:hover,.dl:hover{background:#e9f5ff}
+button:focus-visible,.dl:focus-visible{outline:3px solid #72b8e9;outline-offset:2px}
+button.primary{background:var(--blue);border-color:var(--blue);color:white}
+button.primary:hover{background:#005b9b}
+button:disabled,.dl.disabled{opacity:.47;cursor:not-allowed;pointer-events:none}
+.control{display:flex;gap:8px;align-items:center;margin-left:auto}
+.control label{font-size:13px;font-weight:700}
+.control input{width:95px;border:1px solid #b8cadb;border-radius:7px;min-height:38px;padding:6px 9px;font:inherit}
+.control small{font-size:12px;color:var(--muted)}
+#status{display:none;margin-top:18px;padding:11px 13px;border:1px solid #c6deef;background:#eff8ff;color:#24587b;border-radius:9px;font-size:13px}
+#status.show{display:flex;align-items:center;gap:10px}
+#status.error{border-color:#f0c6c8;background:#fff4f4;color:var(--red)}
+#status.success{border-color:#b7ddcd;background:#f0faf5;color:var(--green)}
+.spin{width:16px;height:16px;border:2px solid #9abbd2;border-top-color:#1c74b4;border-radius:50%;animation:spin .75s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+#results{display:none}
+#results.show{display:block}
+.r-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.r-head h2{margin:0 0 3px}
+.table-scroll{width:100%;overflow:auto;border:1px solid #e3ebf2;border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+th{background:#f1f6fa;color:#374e62;font-size:12px;white-space:nowrap}
+th,td{padding:13px 15px;border-bottom:1px solid #e8eef3;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#f7faff}
+td:first-child{font-weight:760}
+.charthead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:15px}
+.charthead p{margin:2px 0 0}
+.chartframe{border:1px solid #e4ebf2;border-radius:8px;overflow:hidden;background:white}
+.chartframe img{display:block;width:100%;height:auto}
+.nodata{padding:23px;text-align:center;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pill{border:1px solid #d5e2eb;background:#f5f9fd;border-radius:30px;font-size:12px;color:#496b84;padding:5px 10px}
+.btm{margin-top:25px;color:#63768a;font-size:12px;max-width:1010px}
+code{background:#eaf1f7;border-radius:4px;padding:1px 4px;font-size:12px}
+.hiddeninput{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+@media(max-width:970px){.scenarios{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){header{padding:21px 16px}main{padding:17px 12px 50px}.panel{padding:17px}.scenarios{grid-template-columns:1fr 1fr;gap:8px}.slot{min-height:145px}.slothead{align-items:flex-start;flex-direction:column}.control{margin-left:0;flex-wrap:wrap}.actions button.primary{flex:1}}
+@media(max-width:370px){.scenarios{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}.dz{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow">Railway engineering · SUMO</div>
+  <h1>Train Capacity Analysis</h1>
+  <p class="lead">Compare up to four railway simulation scenarios using the same capacity, dwell-time, running-time and delay calculations as <code>capacity_analysis.py</code>.</p>
+</div></header>
+<main class="wrap">
+<section class="panel" aria-labelledby="inputHead">
+  <h2 id="inputHead">Upload scenario results</h2>
+  <p class="subtle">Drop your XML files together, even if they are all named <code>Result.xml</code>. The page reads the embedded SUMO configuration to detect <code>Scenario1</code>–<code>Scenario4</code> and assigns them automatically. If a file has no scenario information, you can assign it manually using the boxes below.</p>
+  <input id="allFiles" class="hiddeninput" type="file" accept=".xml,text/xml,application/xml" multiple aria-label="Choose all scenario XML files">
+  <div class="dz" id="allDrop" role="button" tabindex="0" aria-label="Drop or browse for multiple scenario XML files">
+    <div class="drop-icon" aria-hidden="true">⇧</div>
+    <div><strong>Drag and drop scenario XML files here</strong><span>or click to browse · Names may all be Result.xml · Detected from XML contents · No uploads to a server</span></div>
+  </div>
+  <div class="scenarios" aria-label="Four scenario file assignments">
+    <div class="slot" role="button" tabindex="0" data-slot="0" aria-label="Choose XML for Scenario 1"><div class="slothead"><strong><i class="dot" style="background:#0072BD"></i>Scenario 1</strong><span class="state">Not added</span></div><div class="filename">Result_Scenario1.xml</div><span class="edit-note">Click or drop to assign a file</span></div>
+    <div class="slot" role="button" tabindex="0" data-slot="1" aria-label="Choose XML for Scenario 2"><div class="slothead"><strong><i class="dot" style="background:#D95319"></i>Scenario 2</strong><span class="state">Not added</span></div><div class="filename">Result_Scenario2.xml</div><span class="edit-note">Click or drop to assign a file</span></div>
+    <div class="slot" role="button" tabindex="0" data-slot="2" aria-label="Choose XML for Scenario 3"><div class="slothead"><strong><i class="dot" style="background:#EDB120"></i>Scenario 3</strong><span class="state">Not added</span></div><div class="filename">Result_Scenario3.xml</div><span class="edit-note">Click or drop to assign a file</span></div>
+    <div class="slot" role="button" tabindex="0" data-slot="3" aria-label="Choose XML for Scenario 4"><div class="slothead"><strong><i class="dot" style="background:#7E2F8E"></i>Scenario 4</strong><span class="state">Not added</span></div><div class="filename">Result_Scenario4.xml</div><span class="edit-note">Click or drop to assign a file</span></div>
+  </div>
+  <input id="singleFile" class="hiddeninput" type="file" accept=".xml,text/xml,application/xml" aria-label="Choose XML for selected scenario">
+  <div class="actions">
+    <button class="primary" type="button" id="generate" disabled>Generate capacity analysis</button>
+    <button type="button" id="clear">Clear all files</button>
+    <div class="control"><label for="window">Count window</label><input id="window" type="number" value="600" step="1" min="1" max="100000000" inputmode="numeric"><small>seconds</small></div>
+  </div>
+  <div class="meta"><span class="pill">Final station: S4</span><span class="pill">Station IDs: ts_0–ts_3</span><span class="pill">Original scenario colours</span><span class="pill">Auto-detect from XML configuration</span></div>
+  <div id="status" role="status" aria-live="polite"></div>
+</section>
+<section id="results" aria-label="Generated capacity analysis">
+  <div class="panel">
+    <div class="r-head"><div><h2>Scenario results</h2><p class="subtle" id="summary">Measurements calculated from the uploaded stop-output files.</p></div><button id="downloadCsv" type="button">Download CSV</button></div>
+    <div class="table-scroll"><table><thead><tr><th>Scenario</th><th>Total trains inserted</th><th>Trains at S4 within window</th><th>Average dwell (s)</th><th>Average running / segment (s)</th><th>Average delay (s)</th></tr></thead><tbody id="tableBody"></tbody></table></div>
+  </div>
+  <div class="panel">
+    <div class="charthead"><div><h2>Capacity comparison chart</h2><p class="subtle">Original three-panel Matplotlib chart: capacity, average dwell time and average running time.</p></div><a id="downloadPng" class="dl disabled" download="capacity_analysis.png" href="#" aria-disabled="true">Download PNG</a></div>
+    <div class="chartframe" id="chartFrame"><img id="chart" alt="Three-panel bar chart showing capacity, average dwell time, and average running time across the uploaded scenarios"></div>
+  </div>
+</section>
+<p class="btm"><strong>Calculation rules are unchanged:</strong> Capacity counts unique trains whose arrival time (<code>started</code>) at S4 is within the count window. Average dwell is <code>ended − started</code>, running time is the positive time between consecutive stations, and average delay uses the XML <code>delay</code> values. The first chart generation needs internet access to load the Python/Matplotlib engine; the XML data is processed locally in your browser, not uploaded to a server.</p>
+</main>
+<script type="text/plain" id="originalPython">
+import xml.etree.ElementTree as ET
+import sys
+sys.stdout.reconfigure(encoding='utf-8') if hasattr(sys.stdout, 'reconfigure') else None
+import matplotlib.pyplot as plt
+import numpy as np
+import os
+
+# -- CONFIG --------------------------------------------------------------
+SCENARIOS = {
+    'Scenario 1': 'Result_Scenario1.xml',
+    'Scenario 2': 'Result_Scenario2.xml',
+    'Scenario 3': 'Result_Scenario3.xml',
+    'Scenario 4': 'Result_Scenario4.xml',
+}
+
+COUNT_WINDOW  = 600
+FINAL_STATION = 'S4'
+STATION_MAP   = {'ts_0':'S1', 'ts_1':'S2', 'ts_2':'S3', 'ts_3':'S4'}
+STATIONS      = ['S1', 'S2', 'S3', 'S4']
+MATLAB_COLORS = ['#0072BD', '#D95319', '#EDB120', '#7E2F8E']
+# ------------------------------------------------------------------------
+
+def parse_stop_file(filepath):
+    if not os.path.exists(filepath):
+        filepath = os.path.join(os.path.dirname(os.path.abspath(__file__)), filepath)
+    tree = ET.parse(filepath)
+    root = tree.getroot()
+    trains = {}
+    for stop in root.findall('stopinfo'):
+        tid     = stop.get('id')
+        station = STATION_MAP.get(stop.get('busStop'), stop.get('busStop'))
+        started = float(stop.get('started', 0))
+        ended   = float(stop.get('ended',   0))
+        delay   = float(stop.get('delay',   0))
+        if tid not in trains:
+            trains[tid] = {}
+        trains[tid][station] = {'started': started, 'ended': ended, 'delay': delay}
+    return trains
+
+def compute_capacity(trains):
+    return [tid for tid, stops in trains.items()
+            if FINAL_STATION in stops
+            and stops[FINAL_STATION]['started'] <= COUNT_WINDOW]
+
+def compute_avg_dwell(trains):
+    dwells = []
+    for stops in trains.values():
+        for s in STATIONS:
+            if s in stops:
+                dwells.append(stops[s]['ended'] - stops[s]['started'])
+    return round(np.mean(dwells), 1) if dwells else 0
+
+def compute_avg_running_time(trains):
+    rts = []
+    for stops in trains.values():
+        for i in range(1, len(STATIONS)):
+            sp, sc = STATIONS[i-1], STATIONS[i]
+            if sp in stops and sc in stops:
+                rt = stops[sc]['started'] - stops[sp]['ended']
+                if rt > 0:
+                    rts.append(rt)
+    return round(np.mean(rts), 1) if rts else 0
+
+def compute_avg_delay(trains):
+    delays = []
+    for stops in trains.values():
+        for s in STATIONS:
+            if s in stops:
+                delays.append(stops[s]['delay'])
+    return round(np.mean(delays), 1) if delays else 0
+
+# -- MAIN -----------------------------------------------------------------
+results = {}
+
+print("=" * 60)
+print(f"CAPACITY ANALYSIS — trains reaching S4 within {COUNT_WINDOW}s")
+print("=" * 60)
+
+for scenario, filepath in SCENARIOS.items():
+    fp = filepath
+    if not os.path.exists(fp):
+        fp = os.path.join(os.path.dirname(os.path.abspath(__file__)), filepath)
+    if not os.path.exists(fp):
+        print(f"\n  [{scenario}] File not found: {filepath} — skipping")
+        continue
+
+    trains    = parse_stop_file(fp)
+    completed = compute_capacity(trains)
+    capacity  = len(completed)
+    avg_dwell = compute_avg_dwell(trains)
+    avg_rt    = compute_avg_running_time(trains)
+    avg_delay = compute_avg_delay(trains)
+
+    results[scenario] = {
+        'capacity':       capacity,
+        'avg_dwell':      avg_dwell,
+        'avg_rt':         avg_rt,
+        'avg_delay':      avg_delay,
+        'total_inserted': len(trains),
+    }
+
+    print(f"\n  Scenario       : {scenario}")
+    print(f"  -------------------------------------")
+    print(f"  Total trains inserted    : {len(trains)}")
+    print(f"  Trains at S4 within {COUNT_WINDOW}s : {capacity}")
+    print(f"  Avg dwell time           : {avg_dwell}s")
+    print(f"  Avg running time/segment : {avg_rt}s")
+    print(f"  Avg delay                : {avg_delay}s")
+
+print("\n" + "=" * 60)
+
+# -- BAR CHART -------------------------------------------------------------
+if results:
+    scenario_names = list(results.keys())
+    colors = MATLAB_COLORS[:len(scenario_names)]
+    x = np.arange(len(scenario_names))
+    bar_w = 0.55
+
+    fig, axes = plt.subplots(1, 3, figsize=(15, 6))
+
+    # Capacity
+    caps  = [results[s]['capacity'] for s in scenario_names]
+    bars1 = axes[0].bar(x, caps, color=colors, width=bar_w, edgecolor='white')
+    axes[0].set_title(f'Capacity\n(trains reaching S4)', fontsize=13)
+    axes[0].set_ylabel('Trains', fontsize=12)
+    axes[0].set_xticks(x)
+    axes[0].set_xticklabels(scenario_names, fontsize=10, rotation=15, ha='right')
+    axes[0].yaxis.set_major_locator(plt.MaxNLocator(integer=True))
+    axes[0].margins(y=0.25)
+    for b, v in zip(bars1, caps):
+        axes[0].text(b.get_x()+b.get_width()/2, b.get_height()+0.05,
+                     str(v), ha='center', va='bottom', fontsize=12, fontweight='bold')
+
+    # Avg Dwell
+    dwells = [results[s]['avg_dwell'] for s in scenario_names]
+    bars2  = axes[1].bar(x, dwells, color=colors, width=bar_w, edgecolor='white')
+    axes[1].set_title('Avg Dwell Time\n(all stations)', fontsize=13)
+    axes[1].set_ylabel('Seconds', fontsize=12)
+    axes[1].set_xticks(x)
+    axes[1].set_xticklabels(scenario_names, fontsize=10, rotation=15, ha='right')
+    axes[1].margins(y=0.2)
+    for b, v in zip(bars2, dwells):
+        axes[1].text(b.get_x()+b.get_width()/2, b.get_height()+0.3,
+                     str(v), ha='center', va='bottom', fontsize=12, fontweight='bold')
+
+    # Avg Running Time
+    rts   = [results[s]['avg_rt'] for s in scenario_names]
+    bars3 = axes[2].bar(x, rts, color=colors, width=bar_w, edgecolor='white')
+    axes[2].set_title('Avg Running Time\n(per segment)', fontsize=13)
+    axes[2].set_ylabel('Seconds', fontsize=12)
+    axes[2].set_xticks(x)
+    axes[2].set_xticklabels(scenario_names, fontsize=10, rotation=15, ha='right')
+    axes[2].margins(y=0.2)
+    for b, v in zip(bars3, rts):
+        axes[2].text(b.get_x()+b.get_width()/2, b.get_height()+0.3,
+                     str(v), ha='center', va='bottom', fontsize=12, fontweight='bold')
+
+    for ax in axes:
+        ax.yaxis.grid(True, linestyle='--', alpha=0.4)
+        ax.set_axisbelow(True)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.tick_params(axis='y', labelsize=11)
+
+    plt.suptitle(
+        f'Capacity Analysis — All Scenarios\n(measurement window: {COUNT_WINDOW}s)',
+        fontsize=13, fontweight='bold', y=1.02
+    )
+    plt.tight_layout()
+    plt.savefig('capacity_analysis.png', dpi=150, bbox_inches='tight')
+    print("Saved: capacity_analysis.png")
+    plt.show()
+
+print("\nDone.")
+</script>
+<script>
+'use strict';
+const BASE='https://cdn.jsdelivr.net/pyodide/v0.28.3/full/';
+const $=id=>document.getElementById(id);
+const SLOTS=[...document.querySelectorAll('.slot')];
+const EXPECTED=[1,2,3,4].map(n=>`Result_Scenario${n}.xml`);
+const files=[null,null,null,null];
+let pendingSlot=null,busy=false,pyPromise=null,chartURL=null,latest=null;
+const setStatus=(msg,kind='loading')=>{
+ const s=$('status');s.className='show'+(kind==='error'?' error':kind==='success'?' success':'');
+ s.replaceChildren();if(kind==='loading'){const spin=document.createElement('span');spin.className='spin';spin.setAttribute('aria-hidden','true');s.append(spin);}
+ const text=document.createElement('span');text.textContent=msg;s.append(text);
+};
+function setStatusClear(){const s=$('status');s.className='';s.textContent='';}
+function updateSlots(){
+ files.forEach((entry,i)=>{
+  const slot=SLOTS[i];slot.classList.toggle('selected',!!entry);
+  slot.querySelector('.state').textContent=entry?'Ready':'Not added';
+  slot.querySelector('.filename').textContent=entry?entry.file.name:EXPECTED[i];
+  slot.querySelector('.edit-note').textContent=entry?
+    (entry.assignedBy==='content'?'Identified by SUMO configuration inside XML · Click to replace':
+     entry.assignedBy==='filename'?'Matched by filename · Click to replace':
+     'Manually assigned · Click to replace'):
+    'Click or drop to assign a file';
+ });
+ $('generate').disabled=busy||!files.some(Boolean);
+ $('clear').disabled=busy;
+}
+// SUMO stop-output XML often has a configuration comment such as:
+// <!-- <sumoConfiguration> ... <net-file value="...\\Scenario2\\Rail1.net.xml"/> ... -->
+// File names like Result.xml / Result(1).xml are NOT a reliable scenario identifier.
+function detectScenarioFromXmlComment(xmlText){
+ const detected=new Set();
+ for(const comment of xmlText.matchAll(/<!--([\s\S]*?)-->/g)){
+  const content=comment[1];
+  if(!/<sumoConfiguration\b/i.test(content))continue;
+  // Only inspect declared SUMO input/output paths, not unrelated free-form text.
+  for(const item of content.matchAll(/<(?:net-file|route-files|additional-files|stop-output)\b[^>]*?\bvalue\s*=\s*["']([^"']+)["']/gi)){
+   for(const pathPart of item[1].matchAll(/(?:^|[\\/])Scenario[\s_-]*([1-4])(?=[\\/]|$)/gi)){
+    detected.add(Number(pathPart[1])-1);
+   }
+  }
+ }
+ if(detected.size>1)throw new Error('XML configuration contains conflicting scenario folder numbers. Please inspect the XML before using it.');
+ return detected.size===1?[...detected][0]:-1;
+}
+function parseFile(file){
+ if(!file?.name?.toLowerCase().endsWith('.xml'))throw new Error(`Please select an XML file: ${file?.name||'unknown file'}.`);
+ return file.text().then(text=>{
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  if(doc.querySelector('parsererror'))throw new Error(`${file.name}: invalid XML.`);
+  const stops=Array.from(doc.documentElement?.children||[]).filter(e=>e.localName==='stopinfo');
+  if(!stops.length)throw new Error(`${file.name}: no <stopinfo> entries were found. Use SUMO stop-output XML, not route or network XML.`);
+  const detected=detectScenarioFromXmlComment(text);
+  return {file,bytes:new TextEncoder().encode(text),count:stops.length,detected,assignedBy:null};
+ });
+}
+function slotFromName(name){
+ const exact=EXPECTED.findIndex(x=>x.toLowerCase()===name.toLowerCase());
+ if(exact!==-1)return exact;
+ const m=name.match(/(?:^|[^a-z])scenario[\s_-]*([1-4])(?:[^0-9]|$)/i);
+ return m?Number(m[1])-1:-1;
+}
+function chosenSlot(candidate){
+ if(candidate.detected>=0)return {index:candidate.detected,method:'content'};
+ const fromName=slotFromName(candidate.file.name);
+ if(fromName>=0)return {index:fromName,method:'filename'};
+ return {index:-1,method:null};
+}
+async function acceptFiles(incoming,target=null){
+ if(busy||!incoming?.length)return;
+ try{
+  const candidates=await Promise.all(Array.from(incoming).map(parseFile));
+  if(target!==null){
+   if(candidates.length!==1)throw new Error('Drop only one XML file into an individual scenario box.');
+   const f=candidates[0];
+   if(f.detected>=0&&f.detected!==target){
+    throw new Error(`${f.file.name} identifies itself as Scenario ${f.detected+1} in its SUMO configuration. Assign it to Scenario ${f.detected+1} instead.`);
+   }
+   f.assignedBy=f.detected>=0?'content': 'manual';
+   files[target]=f;
+  }else{
+   const assignments=new Map();
+   const unidentified=[];
+   for(const f of candidates){
+    const selection=chosenSlot(f);
+    if(selection.index<0){unidentified.push(f.file.name);continue;}
+    if(assignments.has(selection.index))throw new Error(`Multiple files identify as Scenario ${selection.index+1}. Upload only one result per scenario.`);
+    f.assignedBy=selection.method;
+    assignments.set(selection.index,f);
+   }
+   for(const [i,f] of assignments)files[i]=f;
+   updateSlots();
+   if(unidentified.length){
+    setStatus(`${assignments.size} scenario file(s) identified. Cannot determine the scenario for ${unidentified.join(', ')}. Drop unidentified files into the labelled scenario boxes to assign them manually.`,'error');
+    return;
+   }
+  }
+  updateSlots();
+  const ready=files.flatMap((v,i)=>v?[`Scenario ${i+1}: ${v.file.name}`]:[]).join(' · ');
+  setStatus(`${files.filter(Boolean).length} scenario(s) ready. ${ready}. ${files.every(Boolean)?'Generating comparison…':'Add more files, or generate with the selected scenarios.'}`,'success');
+  if(files.every(Boolean))await generate();
+ }catch(e){console.error(e);setStatus(e.message||String(e),'error');}
+}
+function loadScript(src){return new Promise((res,rej)=>{
+ if(typeof window.loadPyodide==='function'){res();return;}
+ const s=document.createElement('script');s.src=src;s.async=true;s.onload=res;s.onerror=()=>rej(new Error('Unable to load the plotting engine. Connect to the internet and try again.'));document.head.append(s);
+});}
+async function python(){
+ if(!pyPromise){pyPromise=(async()=>{
+  await loadScript(BASE+'pyodide.js');
+  const py=await window.loadPyodide({indexURL:BASE});
+  await py.loadPackage('matplotlib');
+  py.runPython("import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt; plt.show = lambda: None");
+  return py;
+ })().catch(err=>{pyPromise=null;throw err;});}
+ return pyPromise;
+}
+function getWindow(){const w=Number($('window').value);if(!Number.isSafeInteger(w)||w<1||w>100000000)throw new Error('Count window must be a whole number from 1 to 100,000,000 seconds.');return w;}
+async function generate(){
+ if(busy||!files.some(Boolean))return;
+ busy=true;updateSlots();$('window').disabled=true;
+ try{
+  const windowS=getWindow();
+  setStatus('Loading Matplotlib and analysing your scenarios…');
+  const py=await python();
+  py.runPython('import matplotlib.pyplot as plt; plt.close("all")');
+  // Remove scenario files from prior runs so a cleared slot is truly absent.
+  for(const f of EXPECTED){try{py.FS.unlink(f);}catch(e){/* file did not exist */}}
+  files.forEach((f,i)=>{if(f)py.FS.writeFile(EXPECTED[i],f.bytes);});
+  let code=$('originalPython').textContent;
+  // The default value is identical to capacity_analysis.py (600 seconds).
+  code=code.replace(/^COUNT_WINDOW\s*=\s*600\s*$/m,`COUNT_WINDOW = ${windowS}`);
+  // Pyodide executes the Python script from a string rather than a physical .py file.
+  // Supply its virtual file path so the unchanged script's __file__ lookups work.
+  code = "__file__ = 'capacity_analysis.py'\n" + code;
+  await py.runPythonAsync(code);
+  const data=JSON.parse(py.runPython('import json; json.dumps(results)'));
+  if(!Object.keys(data).length)throw new Error('No results were produced from the selected XML files.');
+  const png=py.FS.readFile('capacity_analysis.png');
+  const url=URL.createObjectURL(new Blob([png],{type:'image/png'}));
+  $('chart').src=url;$('downloadPng').href=url;
+  $('downloadPng').classList.remove('disabled');$('downloadPng').removeAttribute('aria-disabled');
+  if(chartURL)URL.revokeObjectURL(chartURL);chartURL=url;
+  latest={data,windowS};renderTable(data,windowS);
+  $('results').classList.add('show');
+  setStatus(`Analysis complete: ${Object.keys(data).length} scenario(s) compared. Chart and table are ready to download.`,'success');
+ }catch(e){console.error('Capacity analysis error:',e);setStatus(e.message||String(e),'error');}
+ finally{busy=false;updateSlots();$('window').disabled=false;}
+}
+function renderTable(data,windowS){
+ const tbody=$('tableBody');tbody.replaceChildren();
+ for(const [name,values] of Object.entries(data)){
+  const row=document.createElement('tr');
+  for(const v of [name,values.total_inserted,values.capacity,values.avg_dwell,values.avg_rt,values.avg_delay]){
+   const cell=document.createElement('td');cell.textContent=String(v);row.append(cell);
+  }
+  tbody.append(row);
+ }
+ $('summary').textContent=`${Object.keys(data).length} scenario(s) analysed · S4 arrival cutoff: ${windowS} s · Includes only uploaded scenarios.`;
+}
+function exportCsv(){
+ if(!latest)return;
+ const {data,windowS}=latest;
+ const rows=[['Scenario','Total trains inserted',`Trains at S4 within ${windowS}s`,'Avg dwell (s)','Avg running time/segment (s)','Avg delay (s)']];
+ for(const [name,v] of Object.entries(data))rows.push([name,v.total_inserted,v.capacity,v.avg_dwell,v.avg_rt,v.avg_delay]);
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='capacity_analysis_results.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function attachDrop(node,callback){
+ node.addEventListener('click',()=>{if(!busy)callback('browse');});
+ node.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!busy){e.preventDefault();callback('browse');}});
+ for(const type of ['dragenter','dragover'])node.addEventListener(type,e=>{e.preventDefault();e.stopPropagation();if(!busy)node.classList.add('drag');});
+ for(const type of ['dragleave','drop'])node.addEventListener(type,e=>{e.preventDefault();e.stopPropagation();node.classList.remove('drag');});
+ node.addEventListener('drop',e=>{if(!busy)callback('drop',e.dataTransfer?.files);});
+}
+attachDrop($('allDrop'),(how,files)=>how==='drop'?acceptFiles(files):$('allFiles').click());
+SLOTS.forEach((slot,i)=>attachDrop(slot,(how,incoming)=>{
+ if(how==='drop')acceptFiles(incoming,i);
+ else{pendingSlot=i;$('singleFile').click();}
+}));
+$('allFiles').addEventListener('change',e=>{acceptFiles(e.target.files);e.target.value='';});
+$('singleFile').addEventListener('change',e=>{if(pendingSlot!==null)acceptFiles(e.target.files,pendingSlot);e.target.value='';pendingSlot=null;});
+$('generate').addEventListener('click',generate);
+$('downloadCsv').addEventListener('click',exportCsv);
+$('clear').addEventListener('click',()=>{
+ files.fill(null);updateSlots();setStatusClear();latest=null;
+ $('results').classList.remove('show');
+ if(chartURL){URL.revokeObjectURL(chartURL);chartURL=null;}
+ $('downloadPng').classList.add('disabled');$('downloadPng').href='#';$('downloadPng').setAttribute('aria-disabled','true');
+});
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>e.preventDefault());
+updateSlots();
+</script>
+</body>
+</html>
